@@ -156,3 +156,61 @@ test('Spanish responsive demo, playback, gestures and ZIP export work offline', 
     ),
   ).toBeTruthy()
 })
+
+test('the atlas fits distant routes into readable panels and exports the opt-in shapes', async ({
+  page,
+}) => {
+  const runs = [
+    [8, -135],
+    [8.001, -135],
+    [47, 9],
+  ].map(([latitude, longitude], index) => {
+    const time = new Date(Date.UTC(2025, 0, index + 1, 7)).toISOString()
+    const points = [
+      [latitude, longitude],
+      [latitude + 0.003, longitude],
+      [latitude, longitude + 0.003],
+    ]
+    return `<Activity Sport="Running"><Id>${time}</Id><Lap StartTime="${time}"><TotalTimeSeconds>1200</TotalTimeSeconds><DistanceMeters>4000</DistanceMeters><Track>${points
+      .map(
+        ([lat, lon]) =>
+          `<Trackpoint><Position><LatitudeDegrees>${lat}</LatitudeDegrees><LongitudeDegrees>${lon}</LongitudeDegrees></Position></Trackpoint>`,
+      )
+      .join('')}</Track></Lap></Activity>`
+  })
+  await page.goto('/')
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'synthetic-atlas.tcx',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(
+      `<TrainingCenterDatabase><Activities>${runs.join('')}</Activities></TrainingCenterDatabase>`,
+    ),
+  })
+  await page.getByRole('button', { name: 'Play my recap' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await expect(
+    page.getByRole('heading', { name: '3 mapped runs' }),
+  ).toBeVisible()
+  const lines = page.locator('.scene-art polyline')
+  await expect(lines).toHaveCount(3)
+  expect(
+    await lines.evaluateAll((polylines) =>
+      polylines.every((line) => {
+        const size = line.getBoundingClientRect()
+        return Math.max(size.width, size.height) >= 30
+      }),
+    ),
+  ).toBeTruthy()
+  await page.getByRole('button', { name: 'Share' }).click()
+  await page.getByLabel('Format').selectOption('square')
+  const save = async () => {
+    const ready = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download PNG' }).click()
+    return readFile((await (await ready).path())!)
+  }
+  const privatePng = await save()
+  await page.getByRole('checkbox', { name: 'Include GPS route shapes' }).check()
+  const publicPng = await save()
+  expect(publicPng.equals(privatePng)).toBe(false)
+})

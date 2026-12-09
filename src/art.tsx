@@ -1,4 +1,4 @@
-import { hasPosition, type Point } from './activity.ts'
+import { fitRoutes } from './routes.ts'
 import type { Art } from './story.ts'
 
 const bounds = (values: number[]) =>
@@ -18,54 +18,6 @@ const pointAt = (angle: number, radius: number) => [
   220 + radius * Math.sin(angle),
 ]
 
-function mappedPaths(routes: Point[][][]) {
-  const paths = sample(routes, 180).flatMap((route) =>
-    sample(route, 80).flatMap((segment) => {
-      const lines: (Point & { lat: number; lon: number })[][] = [[]]
-      for (const point of segment) {
-        const line = lines[lines.length - 1]
-        if (hasPosition(point)) line.push(point)
-        else if (line.length) lines.push([])
-      }
-      return lines
-        .filter((line) => line.length > 1)
-        .map((line) => sample(line, 800))
-    }),
-  )
-  const first = paths[0]?.[0]
-  if (!first) return []
-  const xScale = Math.max(0.001, Math.cos((first.lat * Math.PI) / 180))
-  const coords = paths.map((path) =>
-    path.map((point) => [
-      (((point.lon - first.lon + 540) % 360) - 180) * xScale,
-      -point.lat,
-    ]),
-  )
-  let x0 = Infinity,
-    x1 = -Infinity,
-    y0 = Infinity,
-    y1 = -Infinity
-  for (const path of coords)
-    for (const [x, y] of path) {
-      x0 = Math.min(x0, x)
-      x1 = Math.max(x1, x)
-      y0 = Math.min(y0, y)
-      y1 = Math.max(y1, y)
-    }
-  const scale = Math.min(
-    390 / Math.max(x1 - x0, 0.000001),
-    334 / Math.max(y1 - y0, 0.000001),
-  )
-  return coords.map((path) =>
-    path
-      .map(
-        ([x, y]) =>
-          `${(250 + (x - (x0 + x1) / 2) * scale).toFixed(1)},${(220 + (y - (y0 + y1) / 2) * scale).toFixed(1)}`,
-      )
-      .join(' '),
-  )
-}
-
 export function Artwork({
   art,
   ink = 'currentColor',
@@ -73,20 +25,57 @@ export function Artwork({
   art: Art
   ink?: string
 }) {
-  if (art.kind === 'route' || art.kind === 'atlas') {
+  if (art.kind === 'atlas') {
+    const columns = art.panels.length === 1 ? 1 : 2
+    const rows = Math.ceil(art.panels.length / columns)
+    const gap = 12
+    const width = (476 - gap * (columns - 1)) / columns
+    const height = (416 - gap * (rows - 1)) / rows
+    return (
+      <svg aria-hidden="true" viewBox="0 0 500 440" fill="none" stroke={ink}>
+        {art.panels.map((panel, index) => (
+          <g
+            key={index}
+            transform={`translate(${12 + (index % columns) * (width + gap)} ${12 + Math.floor(index / columns) * (height + gap)})`}
+          >
+            <rect width={width} height={height} strokeOpacity=".34" />
+            <g transform="translate(13 13)">
+              {fitRoutes(
+                panel.routes,
+                panel.bounds,
+                width - 26,
+                height - 26,
+              ).map((points, i) => (
+                <polyline
+                  key={i}
+                  points={points}
+                  opacity=".7"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              ))}
+            </g>
+          </g>
+        ))}
+      </svg>
+    )
+  }
+  if (art.kind === 'route') {
     return (
       <svg aria-hidden="true" viewBox="0 0 500 440" fill="none" stroke={ink}>
         <path d="M250 36v366M55 220h390" opacity=".25" strokeDasharray="3 7" />
-        {mappedPaths(art.paths).map((points, i) => (
-          <polyline
-            key={i}
-            points={points}
-            opacity={art.kind === 'route' ? 1 : 0.58}
-            strokeWidth={art.kind === 'route' ? 5 : 2.3}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        ))}
+        <g transform="translate(55 53)">
+          {fitRoutes([art.plot], art.plot.bounds, 390, 334).map((points, i) => (
+            <polyline
+              key={i}
+              points={points}
+              strokeWidth="5"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
       </svg>
     )
   }

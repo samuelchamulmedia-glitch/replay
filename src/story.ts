@@ -1,10 +1,10 @@
+import { dateKey, day, type Activity } from './activity.ts'
 import {
-  dateKey,
-  day,
-  hasPosition,
-  type Activity,
-  type Point,
-} from './activity.ts'
+  groupAtlas,
+  plotRoutes,
+  type AtlasPanel,
+  type RoutePlot,
+} from './routes.ts'
 
 export type Language = 'en' | 'es'
 export const tr = (language: Language, en: string, es: string) =>
@@ -14,7 +14,8 @@ export type Art =
       kind: 'dots' | 'bars' | 'clock' | 'rings' | 'dna' | 'profile'
       values: number[]
     }
-  | { kind: 'route' | 'atlas'; paths: Point[][][] }
+  | { kind: 'route'; plot: RoutePlot }
+  | { kind: 'atlas'; panels: AtlasPanel[] }
 export type Story = {
   id: string
   label: string
@@ -311,48 +312,60 @@ export function makeStories(
         : { kind: 'bars', values: altitude.map((run) => run.ascent!) },
     )
   }
-  const mapped = runs.filter((run) =>
-    run.segments.some((segment) => segment.filter(hasPosition).length > 1),
-  )
-  const route = mapped.reduce<Activity | undefined>(
-    (a, b) => (!a || b.distance > a.distance ? b : a),
+  const mapped = plotRoutes(runs)
+  const route = mapped.reduce<(typeof mapped)[number] | undefined>(
+    (a, b) => (!a || b.run.distance > a.run.distance ? b : a),
     undefined,
   )
   if (route)
     add(
       'fingerprint',
       t('Running fingerprint', 'Huella de carrera'),
-      km(route.distance),
+      km(route.run.distance),
       t(
         'GPS traced this shape on your longest mapped run.',
         'El GPS trazó esta forma en tu carrera más larga con ruta.',
       ),
       palette.lavender,
-      { kind: 'route', paths: [route.segments] },
+      { kind: 'route', plot: route.plot },
     )
   const tiles = new Set(
-    mapped.flatMap((run) => {
-      const first = run.segments.flat().find(hasPosition)
-      return first
-        ? [`${Math.floor(first.lat * 100)}:${Math.floor(first.lon * 100)}`]
-        : []
-    }),
+    mapped.map(
+      ({
+        plot: {
+          start: [lon, lat],
+        },
+      }) => `${Math.floor(lat * 100)}:${Math.floor(lon * 100)}`,
+    ),
   )
-  if (mapped.length >= 2)
-    add(
-      'atlas',
-      t('Route atlas', 'Atlas de rutas'),
-      t(
-        `${n(mapped.length)} mapped runs`,
-        `${n(mapped.length)} carreras con GPS`,
-      ),
-      t(
-        `Your route starts spanned ${n(tiles.size)} grid cells of 0.01° latitude by 0.01° longitude.`,
-        `Tus salidas abarcaron ${n(tiles.size)} celdas de 0,01° de latitud por 0,01° de longitud.`,
-      ),
-      palette.blue,
-      { kind: 'atlas', paths: mapped.map((run) => run.segments) },
-    )
+  if (mapped.length >= 2) {
+    const panels = groupAtlas(mapped.map(({ plot }) => plot))
+    const perPage = 6
+    const pageCount = Math.ceil(panels.length / perPage)
+    for (let page = 0; page < pageCount; page++) {
+      const shown = panels.slice(page * perPage, (page + 1) * perPage)
+      const count = total(shown.map((panel) => panel.routes.length))
+      const section = pageCount > 1 ? ` · ${n(page + 1)}/${n(pageCount)}` : ''
+      add(
+        page === 0 ? 'atlas' : `atlas-${page + 1}`,
+        t('Route atlas', 'Atlas de rutas') + section,
+        t(
+          count === 1 ? '1 mapped run' : `${n(count)} mapped runs`,
+          count === 1 ? '1 carrera con GPS' : `${n(count)} carreras con GPS`,
+        ),
+        t(
+          shown.length === 1
+            ? 'Nearby routes share this view at a local scale.'
+            : 'Each panel uses its own scale to keep distant runs readable.',
+          shown.length === 1
+            ? 'Las rutas cercanas comparten esta vista a escala local.'
+            : 'Cada panel tiene su propia escala para que las rutas lejanas sigan siendo visibles.',
+        ),
+        palette.blue,
+        { kind: 'atlas', panels: shown },
+      )
+    }
+  }
   if (runs.length >= 4) {
     const routes = mapped.length / runs.length
     const typicalPace = [...paceRuns].map(pace).sort((a, b) => a - b)[

@@ -332,7 +332,11 @@ function Recap({
           {t('Share', 'Compartir')} <span aria-hidden="true">↗</span>
         </button>
       </div>
-      <div className="progress" aria-hidden="true">
+      <div
+        className="progress"
+        aria-hidden="true"
+        style={{ gap: `min(4px, ${80 / stories.length}%)` }}
+      >
         {stories.map((item, i) => (
           <span key={item.id}>
             <i
