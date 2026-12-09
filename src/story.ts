@@ -1,10 +1,5 @@
 import { dateKey, day, type Activity } from './activity.ts'
-import {
-  groupAtlas,
-  plotRoutes,
-  type AtlasPanel,
-  type RoutePlot,
-} from './routes.ts'
+import { plotRoutes, type RoutePlot } from './routes.ts'
 
 export type Language = 'en' | 'es'
 export const tr = (language: Language, en: string, es: string) =>
@@ -15,7 +10,6 @@ export type Art =
       values: number[]
     }
   | { kind: 'route'; plot: RoutePlot }
-  | { kind: 'atlas'; panels: AtlasPanel[] }
 export type Story = {
   id: string
   label: string
@@ -338,34 +332,6 @@ export function makeStories(
       }) => `${Math.floor(lat * 100)}:${Math.floor(lon * 100)}`,
     ),
   )
-  if (mapped.length >= 2) {
-    const panels = groupAtlas(mapped.map(({ plot }) => plot))
-    const perPage = 6
-    const pageCount = Math.ceil(panels.length / perPage)
-    for (let page = 0; page < pageCount; page++) {
-      const shown = panels.slice(page * perPage, (page + 1) * perPage)
-      const count = total(shown.map((panel) => panel.routes.length))
-      const section = pageCount > 1 ? ` · ${n(page + 1)}/${n(pageCount)}` : ''
-      add(
-        page === 0 ? 'atlas' : `atlas-${page + 1}`,
-        t('Route atlas', 'Atlas de rutas') + section,
-        t(
-          count === 1 ? '1 mapped run' : `${n(count)} mapped runs`,
-          count === 1 ? '1 carrera con GPS' : `${n(count)} carreras con GPS`,
-        ),
-        t(
-          shown.length === 1
-            ? 'Nearby routes share this view at a local scale.'
-            : 'Each panel uses its own scale to keep distant runs readable.',
-          shown.length === 1
-            ? 'Las rutas cercanas comparten esta vista a escala local.'
-            : 'Cada panel tiene su propia escala para que las rutas lejanas sigan siendo visibles.',
-        ),
-        palette.blue,
-        { kind: 'atlas', panels: shown },
-      )
-    }
-  }
   if (runs.length >= 4) {
     const routes = mapped.length / runs.length
     const typicalPace = [...paceRuns].map(pace).sort((a, b) => a - b)[

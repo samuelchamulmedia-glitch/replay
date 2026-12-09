@@ -7,12 +7,6 @@ export type RoutePlot = {
   bounds: Bounds
   start: Coordinate
 }
-export type AtlasPanel = {
-  bounds: Bounds
-  smallest: Bounds
-  routes: RoutePlot[]
-}
-
 // Keep endpoints while bounding the size of each drawable trace.
 function sample<T>(items: T[], limit: number) {
   if (items.length <= limit) return items
@@ -31,12 +25,9 @@ function union(a: Bounds, b: Bounds): Bounds {
 }
 const lonScale = (bounds: Bounds) =>
   Math.max(0.001, Math.cos(((bounds.top + bounds.bottom) * Math.PI) / 360))
-const extent = (b: Bounds, xScale: number) =>
-  Math.max((b.right - b.left) * xScale, b.bottom - b.top)
 const wrap = (degrees: number) => (((degrees % 360) + 540) % 360) - 180
 
 export function plotRoutes(runs: Activity[]) {
-  let reference: number | undefined
   return runs.flatMap((run) => {
     const lines: Coordinate[][] = []
     let origin: number | undefined
@@ -53,10 +44,9 @@ export function plotRoutes(runs: Activity[]) {
           finishLine()
           continue
         }
-        reference ??= point.lon
         origin ??= point.lon
         start ??= [point.lon, point.lat]
-        const x = wrap(origin - reference) + wrap(point.lon - origin)
+        const x = wrap(point.lon - origin)
         const y = -point.lat
         const last = line.at(-1)
         if (last?.[0] !== x || last[1] !== y) line.push([x, y])
@@ -73,58 +63,8 @@ export function plotRoutes(runs: Activity[]) {
   })
 }
 
-export function groupAtlas(plots: RoutePlot[]) {
-  const panels: AtlasPanel[] = []
-  for (const plot of [...plots].sort(
-    (a, b) =>
-      extent(b.bounds, lonScale(b.bounds)) -
-      extent(a.bounds, lonScale(a.bounds)),
-  )) {
-    let best: AtlasPanel | undefined
-    let bestBounds = plot.bounds
-    let smallest = plot.bounds
-    let bestExtent = Infinity
-    for (const panel of panels) {
-      const combined = union(panel.bounds, plot.bounds)
-      const xScale = lonScale(combined)
-      const span = extent(combined, xScale)
-      const minimum =
-        extent(plot.bounds, xScale) < extent(panel.smallest, xScale)
-          ? plot.bounds
-          : panel.smallest
-      // Each trace needs at least a fifth of its pane's geographic span.
-      // Verify the actual fitted extent for every trace before expanding a panel.
-      if (
-        span >= bestExtent ||
-        extent(minimum, xScale) < span * 0.2 ||
-        panel.routes.some((route) => extent(route.bounds, xScale) < span * 0.2)
-      )
-        continue
-      best = panel
-      bestBounds = combined
-      smallest = minimum
-      bestExtent = span
-    }
-    if (best) {
-      best.bounds = bestBounds
-      best.smallest = smallest
-      best.routes.push(plot)
-    } else
-      panels.push({
-        bounds: plot.bounds,
-        smallest: plot.bounds,
-        routes: [plot],
-      })
-  }
-  return panels
-}
-
-export function fitRoutes(
-  routes: RoutePlot[],
-  bounds: Bounds,
-  width: number,
-  height: number,
-) {
+export function fitRoute(route: RoutePlot, width: number, height: number) {
+  const { bounds } = route
   const xScale = lonScale(bounds)
   const scale = Math.min(
     width / ((bounds.right - bounds.left) * xScale || Number.MIN_VALUE),
@@ -132,16 +72,14 @@ export function fitRoutes(
   )
   const centerX = (bounds.left + bounds.right) / 2
   const centerY = (bounds.top + bounds.bottom) / 2
-  return routes.flatMap((route) =>
-    route.lines.map((line) =>
-      line
-        .map(([x, y]) =>
-          [
-            (width / 2 + (x - centerX) * xScale * scale).toFixed(2),
-            (height / 2 + (y - centerY) * scale).toFixed(2),
-          ].join(','),
-        )
-        .join(' '),
-    ),
+  return route.lines.map((line) =>
+    line
+      .map(([x, y]) =>
+        [
+          (width / 2 + (x - centerX) * xScale * scale).toFixed(2),
+          (height / 2 + (y - centerY) * scale).toFixed(2),
+        ].join(','),
+      )
+      .join(' '),
   )
 }

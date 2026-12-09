@@ -148,6 +148,9 @@ test('Spanish responsive demo, playback, gestures and ZIP export work offline', 
     new Uint8Array(await readFile((await (await downloadReady).path())!)),
   )
   expect(Object.keys(archive)).toContain('01-replay-distance.png')
+  expect(Object.keys(archive).some((name) => name.includes('atlas'))).toBe(
+    false,
+  )
   const png = Buffer.from(archive['01-replay-distance.png'])
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350])
   expect(
@@ -157,7 +160,7 @@ test('Spanish responsive demo, playback, gestures and ZIP export work offline', 
   ).toBeTruthy()
 })
 
-test('the atlas fits distant routes into readable panels and exports the opt-in shapes', async ({
+test('the fingerprint shows only the longest mapped run and exports GPS by opt-in', async ({
   page,
 }) => {
   const runs = [
@@ -171,7 +174,7 @@ test('the atlas fits distant routes into readable panels and exports the opt-in 
       [latitude + 0.003, longitude],
       [latitude, longitude + 0.003],
     ]
-    return `<Activity Sport="Running"><Id>${time}</Id><Lap StartTime="${time}"><TotalTimeSeconds>1200</TotalTimeSeconds><DistanceMeters>4000</DistanceMeters><Track>${points
+    return `<Activity Sport="Running"><Id>${time}</Id><Lap StartTime="${time}"><TotalTimeSeconds>1200</TotalTimeSeconds><DistanceMeters>${4000 - index * 100}</DistanceMeters><Track>${points
       .map(
         ([lat, lon]) =>
           `<Trackpoint><Position><LatitudeDegrees>${lat}</LatitudeDegrees><LongitudeDegrees>${lon}</LongitudeDegrees></Position></Trackpoint>`,
@@ -180,7 +183,7 @@ test('the atlas fits distant routes into readable panels and exports the opt-in 
   })
   await page.goto('/')
   await page.locator('input[type=file]').setInputFiles({
-    name: 'synthetic-atlas.tcx',
+    name: 'synthetic-fingerprint.tcx',
     mimeType: 'application/xml',
     buffer: Buffer.from(
       `<TrainingCenterDatabase><Activities>${runs.join('')}</Activities></TrainingCenterDatabase>`,
@@ -190,10 +193,10 @@ test('the atlas fits distant routes into readable panels and exports the opt-in 
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowLeft')
   await expect(
-    page.getByRole('heading', { name: '3 mapped runs' }),
+    page.locator('.scene-copy').getByText('Running fingerprint'),
   ).toBeVisible()
   const lines = page.locator('.scene-art polyline')
-  await expect(lines).toHaveCount(3)
+  await expect(lines).toHaveCount(1)
   expect(
     await lines.evaluateAll((polylines) =>
       polylines.every((line) => {

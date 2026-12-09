@@ -1,4 +1,4 @@
-import { fitRoutes } from './routes.ts'
+import { fitRoute } from './routes.ts'
 import type { Art } from './story.ts'
 
 const bounds = (values: number[]) =>
@@ -25,48 +25,12 @@ export function Artwork({
   art: Art
   ink?: string
 }) {
-  if (art.kind === 'atlas') {
-    const columns = art.panels.length === 1 ? 1 : 2
-    const rows = Math.ceil(art.panels.length / columns)
-    const gap = 12
-    const width = (476 - gap * (columns - 1)) / columns
-    const height = (416 - gap * (rows - 1)) / rows
-    return (
-      <svg aria-hidden="true" viewBox="0 0 500 440" fill="none" stroke={ink}>
-        {art.panels.map((panel, index) => (
-          <g
-            key={index}
-            transform={`translate(${12 + (index % columns) * (width + gap)} ${12 + Math.floor(index / columns) * (height + gap)})`}
-          >
-            <rect width={width} height={height} strokeOpacity=".34" />
-            <g transform="translate(13 13)">
-              {fitRoutes(
-                panel.routes,
-                panel.bounds,
-                width - 26,
-                height - 26,
-              ).map((points, i) => (
-                <polyline
-                  key={i}
-                  points={points}
-                  opacity=".7"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-              ))}
-            </g>
-          </g>
-        ))}
-      </svg>
-    )
-  }
   if (art.kind === 'route') {
     return (
       <svg aria-hidden="true" viewBox="0 0 500 440" fill="none" stroke={ink}>
         <path d="M250 36v366M55 220h390" opacity=".25" strokeDasharray="3 7" />
         <g transform="translate(55 53)">
-          {fitRoutes([art.plot], art.plot.bounds, 390, 334).map((points, i) => (
+          {fitRoute(art.plot, 390, 334).map((points, i) => (
             <polyline
               key={i}
               points={points}

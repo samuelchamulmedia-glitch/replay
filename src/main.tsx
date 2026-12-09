@@ -90,9 +90,7 @@ function Studio({
     selection === 'carousel'
       ? stories
       : [selection === 'summary' ? stories.at(-1)! : stories[index]]
-  const hasRoutes = selected.some((story) =>
-    ['route', 'atlas'].includes(story.art.kind),
-  )
+  const hasRoutes = selected.some((story) => story.art.kind === 'route')
   return (
     <Dialog
       label={t('Share Studio', 'Estudio para compartir')}
@@ -332,11 +330,7 @@ function Recap({
           {t('Share', 'Compartir')} <span aria-hidden="true">↗</span>
         </button>
       </div>
-      <div
-        className="progress"
-        aria-hidden="true"
-        style={{ gap: `min(4px, ${80 / stories.length}%)` }}
-      >
+      <div className="progress" aria-hidden="true">
         {stories.map((item, i) => (
           <span key={item.id}>
             <i

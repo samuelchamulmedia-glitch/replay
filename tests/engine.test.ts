@@ -79,7 +79,13 @@ test('synthetic year produces real counts, routes, and a transparent identity ex
   const stories = makeStories(demo, '2025-01-01', '2025-12-31', 'en', true)
   assert.match(stories[0].detail, /148 times/)
   assert.ok(stories.some((story) => story.id === 'pulse'))
-  assert.equal(stories.find((story) => story.id === 'atlas')?.art.kind, 'atlas')
+  assert.deepEqual(
+    stories
+      .filter((story) => story.art.kind === 'route')
+      .map((story) => story.id),
+    ['fingerprint'],
+  )
+  assert.ok(stories.every((story) => !story.id.startsWith('atlas')))
   assert.match(
     stories.find((story) => story.id === 'identity')!.detail,
     /4 or more geographic grid cells/,

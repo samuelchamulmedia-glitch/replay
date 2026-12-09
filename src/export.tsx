@@ -63,7 +63,7 @@ async function png(
   let y = textBlock(ctx, story.headline, 72, 253, 936, size * 1.03)
   ctx.font = '500 34px system-ui'
   y = textBlock(ctx, story.detail, 75, y + 25, 925, 45)
-  const sensitive = story.art.kind === 'route' || story.art.kind === 'atlas'
+  const sensitive = story.art.kind === 'route'
   const available = height - y - 94
   if ((!sensitive || routes) && available > 72) {
     const svg = renderToStaticMarkup(
